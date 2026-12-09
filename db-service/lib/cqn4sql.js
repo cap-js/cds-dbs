@@ -15,7 +15,8 @@ function cqn4sql(input, model, useTechnicalAlias = true) {
   const options = {
     technicalAliases: useTechnicalAlias,
     runtimeViews: !!cds.env.features.runtime_views,
-    rankedSearch: cds.db?.kind === 'hana' && cds.env.hana?.fuzzy !== false && cds.env.hana?.fuzzy?.ranked_search !== false,
+    rankedSearch:
+      cds.db?.kind === 'hana' && cds.env.hana?.fuzzy !== false && cds.env.hana?.fuzzy?.ranked_search !== false,
   }
   const compiler = new Compiler(model, options)
   const result = emit(allocate(compiler.plan(query)))
