@@ -313,6 +313,7 @@ The following names are the fields used in the implementation.
 | Projection record | `syntax`, `name`, `bound`, `element`, `output`, `active` | One requested column; caches its projected output |
 | Reference binding | `kind: 'ref'`, `source`, `path`, `steps`, `leaf`, `element`, `calculation?`, `suffix?`, `place?` | One bound reference occurrence; gains its physical location after planning |
 | Path step | `name`, `element`, `step`, `join?`, `useJoin?` | Retains model identity and that reference's traversal decision |
+| Binding context | `clause`, `base`, `prefix`, `projection`, … | Options for binding one node; derived per call, never mutated |
 | Join node | `parent`, `association`, `prefix`, `step`, `children`, `required`, `order`, `on`, `filter` | Reused candidate traversal under one source; required nodes become SQL joins |
 | Expression node | `kind`, `syntax`, `xpr?`, `list?`, `args?`, `element?` | Bound expression children; strings remain tokens in arrays |
 | Query / shape nodes | `query` or `columns`, plus result metadata | Child scope or grouped nested output |
@@ -345,6 +346,26 @@ comparison, a generated physical column uses the smaller
 `{ kind: 'column', source, name, element }` record directly. Other node kinds
 cover projection aliases (`alias`), projection dependencies (`self`), enum
 values (`enum`) and unchanged parameter/pseudo references (`opaque`).
+
+### Binding context
+
+Binding functions (`reference`, `expression`, `stream`, `columns` and
+`project`) take a `context` object that says where a node occurs and what its
+paths are relative to. A context is never mutated. A caller derives a child
+context with `{ ...context, flag }`, so flags reach nested expressions and
+calculated elements. Infix filters, association ON conditions and grouped
+expand columns start fresh contexts instead.
+
+| Group | Flags | Effect |
+| --- | --- | --- |
+| Position | `clause`, `projection`, `on` | Which clause or column is binding; controls ORDER BY aliases, GROUP BY/ORDER BY leniency, scalar checks and alias qualification |
+| Relative paths | `base` | Resolve unqualified references from a given source or join and path, as for filters, ON conditions, calculations and nested projections |
+| Nested projections | `prefix`, `physicalPrefix`, `excluding`, `deferJoins` | Output and physical name prefixes, exclusions, and joins left to an expand subquery |
+| Logical mode | `nested`, `rawExpressions`, `label`, `filter`, `restrict`, `exists` | Infer-compatible metadata and infix filter validation |
+
+The `BindContext` typedef in [bind.js](bind.js) defines each flag, who sets it
+and what it changes. Keep it current when adding a flag. A new flag must also
+say whether child contexts inherit it.
 
 ## Worked examples
 

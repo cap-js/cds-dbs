@@ -7,6 +7,69 @@ const { id, joinName } = require('./syntax')
 const { calculated, typeFor } = require('./model')
 const { pseudos } = require('../infer/pseudos')
 
+/**
+ * Options for binding one syntax node, passed through `reference`, `expression`, `stream`,
+ * `columns` and `project`. A context is never mutated: callers derive a child context with
+ * `{ ...context, flag }`, so flags reach nested expressions and calculations unless a caller
+ * starts a fresh one. Infix filters, association ON conditions and grouped expand columns
+ * start fresh contexts; calculated elements inherit the context of their reference.
+ *
+ * @typedef {object} BindContext
+ *
+ * Where the node occurs:
+ * @property {'where'|'having'|'groupBy'|'orderBy'|'expression'|'list'|'on'} [clause]
+ *   Set by `Compiler.bindClauses` for the clause's top-level tokens, by `expression` for
+ *   operands inside `xpr` and function arguments ('expression') or a `list` ('list'), and by
+ *   association conditions ('on'). ORDER BY can name projected columns. GROUP BY and ORDER BY
+ *   drop skipped (virtual or non-persisted) columns and unmanaged associations, need no
+ *   joins for skipped columns and keep structured references for `groupingLeaves`. WHERE and HAVING reject association and
+ *   structure operands. A 'list' operand can expand to several leaves.
+ * @property {boolean} [projection]
+ *   The reference is a SELECT column (`bindColumn`). Skipped columns need no joins, and a
+ *   terminal association without foreign keys is allowed.
+ * @property {boolean} [on]
+ *   Binding an association ON condition. The first path step never names a source alias.
+ *
+ * What the path is relative to:
+ * @property {{ source: object, path: Array }} [base]
+ *   Resolve unqualified references from this source or join plus path prefix instead of
+ *   looking them up in the scope's sources. Set for infix filters (the filtered row), ON
+ *   conditions (source or target side), calculated elements (the row holding the element),
+ *   nested projections and grouped expand columns (the projected path). In `columns`, a
+ *   wildcard expands the elements at `base`, including LargeBinary and Vector elements,
+ *   and the columns are not registered as root columns of the scope.
+ *
+ * Nested projections (`assoc.{ … }`, `struct { … }`), set by `nestedColumns`:
+ * @property {string} [prefix]
+ *   Output name prefix of the nested columns, e.g. `author` for `author.{ name }` emitting
+ *   `author_name`. Prefixed columns are not registered as root columns.
+ * @property {string} [physicalPrefix]
+ *   Physical column name prefix for an anonymous wildcard expand `{ * } as FOO`, which reads
+ *   `FOO_id`, `FOO_name`, … from the source. Copied onto bindings, used by `location`.
+ * @property {string[]} [excluding]
+ *   The nested projection's `excluding` list; defaults to the query's own.
+ * @property {boolean} [deferJoins]
+ *   The reference is an expand column: the outer query requires none of its path joins.
+ *   `Compiler.expand` requires only the join the expand subquery correlates with.
+ *
+ * Logical mode only (`semanticOnly`, see logical.js):
+ * @property {boolean} [nested]
+ *   Columns of a nested projection: like `base`, not registered as root columns, and
+ *   wildcards keep LargeBinary and Vector elements.
+ * @property {boolean} [rawExpressions]
+ *   Expression columns describe themselves with a copy of their syntax, not an inferred type.
+ * @property {string} [label]
+ *   Names the projection in the duplicate wildcard error, e.g. `expand of "author"`.
+ * @property {string} [filter]
+ *   Name of the association whose infix filter is being validated. As with `on`, the first
+ *   path step never names a source alias, and not-found errors name the association.
+ * @property {boolean} [restrict]
+ *   The infix filter is outside `exists` and expand: it may only access foreign keys of
+ *   associations.
+ * @property {boolean} [exists]
+ *   The reference follows `exists`: a filter on its last step is allowed.
+ */
+
 const filterOnNonAssociation = 'A filter can only be provided when navigating along associations'
 
 const selfPathError = ref =>
@@ -15,6 +78,10 @@ const selfPathError = ref =>
       `ref: [ ${ref.map(id).join(', ')} ]`,
   )
 
+/**
+ * Bind a reference to its source, model elements and association traversals.
+ * @param {BindContext} [context]
+ */
 function reference(scope, syntax, context = {}) {
   if (syntax.cast) scope.needsMetadata = true
   const ref = syntax.ref
