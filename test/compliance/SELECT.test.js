@@ -295,7 +295,7 @@ describe('SELECT', () => {
       assert.strictEqual(res[0].static.length, 1)
     })
 
-    test.skip('invalid cast (wrong)', async () => {
+    test('invalid cast (wrong)', async () => {
       const { globals } = cds.entities('basic.projection')
       const cqn = cds.ql`SELECT 'String' as ![string] : cds.DoEsNoTeXiSt FROM ${globals}`
       await expect(cds.run(cqn), { message: 'Not supported type: cds.DoEsNoTeXiSt' })
@@ -321,6 +321,29 @@ describe('SELECT', () => {
       const cqn = cds.ql`SELECT CAST(0.50 AS Decimal) AS res FROM ${globals}`
       const res = await cds.run(cqn)
       assert.strictEqual(res[0].res, '0.5')
+    })
+
+    describe('casts from plain query data', () => {
+      const cast = cast => cds.run({ SELECT: { one: true, from: { ref: ['basic.projection.globals'] }, columns: [{ val: 201, as: 'res', cast }] } })
+      const rejected = (cast_, message) => cast(cast_).then(() => assert.fail('expected rejection'), e => {
+        assert.strictEqual(e.status, 400)
+        if (message) assert.strictEqual(e.message, message)
+      })
+
+      test.each(['constructor', 'toString', 'valueOf', 'hasOwnProperty', '__proto__', 'aspect', 'struct', '$self'])('reject non-builtin type %s', type =>
+        rejected({ type }, `Not supported type: ${type}`))
+
+      test('ignore type internals', async () => {
+        await rejected({ type: 'x', _type: 'cds.Integer' })
+        assert.deepStrictEqual(await cast({ type: 'cds.Integer', _type: 'cds.String' }), { res: 201 })
+        assert.deepStrictEqual(await cast({ type: 'cds.String', ':sqlType': 'x' }), { res: '201' })
+      })
+
+      test('reject non-numeric facets', async () => {
+        await rejected({ type: 'cds.String', length: '10' }, 'Invalid length for cast to cds.String')
+        await rejected({ type: 'cds.Decimal', precision: 10, scale: '2' }, 'Invalid scale for cast to cds.Decimal')
+        assert.deepStrictEqual(await cast({ type: 'cds.String', length: 10 }), { res: '201' })
+      })
     })
 
     test('$now in view refers to tx timestamp', async () => {
