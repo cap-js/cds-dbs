@@ -16,7 +16,7 @@ jobs:
       hana-release: ${{ steps.release.outputs.hana--release_created }}
     steps:
       # v5.0.0
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7
+      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848
         id: release
         with:
           token: ${{ github.token }}
@@ -36,7 +36,7 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           registry-url: 'https://registry.npmjs.org'
