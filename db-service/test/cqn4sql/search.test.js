@@ -888,4 +888,12 @@ describe('search ranking order-by precedence', () => {
     const res = cqn4sql(query, model)
     expect(res.SELECT.orderBy).to.deep.equal([rankEntry, { ref: ['ID'], sort: 'asc' }])
   })
+
+  it('orderBy reset to 0 (as done by SELECT_count) is treated as unordered', () => {
+    const query = cds.ql`SELECT from bookshop.Genres as Genres { ID }`
+    query.SELECT.search = [{ val: 'x' }]
+    query.SELECT.orderBy = 0
+    const res = cqn4sql(query, model)
+    expect(res.SELECT.orderBy).to.deep.equal([rankEntry])
+  })
 })

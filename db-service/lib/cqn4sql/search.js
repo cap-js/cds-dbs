@@ -35,7 +35,7 @@ function search(scope) {
   // HANA ranks results by search score unless the query is ordered or only counts.
   const [first] = clause.columns || []
   const countOnly = clause.columns?.length === 1 && (first.func === 'count' || Object.hasOwn(first, 'val'))
-  const ordered = clause.orderBy?.some(column => !column.implicit)
+  const ordered = clause.orderBy?.length > 0 && clause.orderBy.some(column => !column.implicit)
   if (!scope.compiler.options.rankedSearch || countOnly || ordered) return
   const score = { func: 'search', args: [...predicate.args, { val: true }] }
   let rank = { ...score, sort: 'desc' }
