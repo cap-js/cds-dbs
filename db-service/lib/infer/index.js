@@ -1175,10 +1175,34 @@ function infer(originalQuery, model, useTechnicalAlias = true) {
     if ($refLinks?.[$refLinks.length - 1].definition.elements)
       // no cast on structure
       cds.error`Structured elements can't be cast to a different type`
-    const cdsType = cdsTypes[cast.type]
-    thing.cast = cdsType ? new cdsType.constructor(cast) : cast
-    if (cdsType)
-      thing.cast.type = cdsType._type
+    // Linked definitions, e.g. `cast: ref.element`, are trusted; everything else is plain query data,
+    // which may come from clients (e.g. HCQL, CQL text) -> only resolve known types and facets.
+    if (cast instanceof cds.builtin.classes.any) {
+      const cdsType = cdsTypes[cast.type]
+      thing.cast = cdsType ? new cdsType.constructor(cast) : cast
+      if (cdsType) thing.cast.type = cdsType._type
+      return thing.cast
+    }
+    // cdsTypes' prototype chain ends at Object.prototype -> don't resolve names like 'constructor'
+    const { type } = cast
+    if (type === undefined && cast.target) { // redirected association, e.g. from compiled views
+      const { target, on, keys } = cast
+      return (thing.cast = { target, ...(on && { on }), ...(keys && { keys }) })
+    }
+    const known = typeof type === 'string' && !(type in Object.prototype)
+    const cdsType = known && cdsTypes[type]?._type && cdsTypes[type]
+    if (!cdsType && !(known && getDefinition(type)?.kind === 'type')) cds.error(400, `Not supported type: ${type}`)
+    // Only accept plain numbers as facets (or scale keywords)
+    const facets = {}
+    for (const f of ['length', 'precision', 'scale', 'srid']) {
+      const v = cast[f]
+      if (v === undefined) continue
+      if ((Number.isSafeInteger(v) && v >= 0) || (f === 'scale' && (v === 'floating' || v === 'variable'))) facets[f] = v
+      else cds.error(400, `Invalid ${f} for cast to ${type}`)
+    }
+    if (!cdsType) return (thing.cast = { type, ...facets }) // user-defined type, resolved later, e.g. enums
+    thing.cast = new cdsType.constructor(facets)
+    thing.cast.type = cdsType._type
     return thing.cast
   }
 
