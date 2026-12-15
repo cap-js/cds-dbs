@@ -147,7 +147,7 @@ function infer(originalQuery, model, useTechnicalAlias = true) {
    *                   containing the index and table alias where the element can be found.
    */
   function inferCombinedElements() {
-    const combinedElements = {}
+    const combinedElements = Object.create(null)
     for (const index in sources) {
       const tableAlias = getDefinitionFromSources(sources, index)
       for (const key in tableAlias.elements) {
