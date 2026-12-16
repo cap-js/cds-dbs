@@ -1522,11 +1522,13 @@ class CQN2SQLRenderer {
     const keys = ObjectKeys(elements).filter(e => elements[e].key && !elements[e].isAssociation)
     const keyZero = keys[0] && this.quote(transitions.mapping.get(keys[0])?.ref?.[0] || keys[0])
 
-    return [...columns, ...requiredColumns].map(({ name, sql, target, element = elements?.[name] || {} }) => {
-      // SQL inputs use their source value; JSON inputs distinguish missing properties from explicit nulls.
-      const defaultValue = sql
-        ? (value, source) => `COALESCE(${source},${value})`
-        : (value, source) => this.managed_default(name, value, source)
+    return [...columns, ...requiredColumns].map(({ name, sql, target, element = elements?.[name] || {} }, i) => {
+      // Added columns use defaults; supplied SQL values retain NULL; JSON inputs check property presence.
+      const defaultValue = i >= columns.length
+        ? value => value
+        : sql
+          ? (_value, source) => source
+          : (value, source) => this.managed_default(name, value, source)
 
       const converter = a => element[_convertInput]?.(a, element) || a
       let extract

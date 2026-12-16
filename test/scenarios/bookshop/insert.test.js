@@ -91,6 +91,18 @@ describe('Bookshop - Insert', () => {
     expect(res.changedBy).to.be.null
   })
 
+  test('should preserve explicit null from SELECT for a defaulted field', async () => {
+    const { Values } = cds.entities('sap.capire.bookshop')
+    await INSERT.into(Values).entries({ ID: 353, active: null })
+
+    await INSERT.into(Values).columns('ID', 'active').from(
+      SELECT.from(Values).columns('354 as ID', 'active').where({ ID: 353 }),
+    )
+
+    const res = await SELECT.one.from(Values).where({ ID: 354 })
+    expect(res).to.containSubset({ ID: 354, active: null, changedBy: null })
+  })
+
   test('insert into @readonly service projection via cds.run', async () => {
     await cds.run(INSERT.into('CatalogService.Books').entries([{ ID: 9991, title: 'Readonly Insert Test' }]))
     const result = await cds.run(SELECT.from('CatalogService.Books').where({ ID: 9991 }))
