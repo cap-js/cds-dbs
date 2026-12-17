@@ -88,10 +88,8 @@ entity C : managed {
 }
 
 entity Values {
-  key ID        : Integer;
-      value     : String;
-      active    : Boolean default true;
-      changedBy : String @cds.on.update: $user;
+  key ID    : Integer;
+      value : String;
 }
 
 entity BooksAnnotated as projection on Books;
