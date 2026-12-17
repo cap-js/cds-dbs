@@ -902,7 +902,6 @@ class HANAService extends SQLService {
 
     UPSERT(q) {
       const { UPSERT } = q
-      const transitions = this.srv.resolve.transitions(q)
       const entity = q._target ? this.table_name(q) : UPSERT.into.ref[0]
       const insert = this.INSERT({ __proto__: q, INSERT: UPSERT })
 
@@ -912,12 +911,11 @@ class HANAService extends SQLService {
 
       // temporal data
       keys.push(...ObjectKeys(q._target.elements).filter(e => q._target.elements[e]['@cds.valid.from']))
-      keys = keys.map(k => transitions.mapping.get(k)?.ref?.[0] || k)
 
       const managed = this._managed
 
       const keyCompare = managed
-        .filter(c => keys.includes(c.target))
+        .filter(c => keys.includes(c.name))
         .map(c => `${c.insert}=OLD.${this.quote(c.target)}`)
         .join(' AND ')
 
@@ -933,7 +931,7 @@ SELECT ${mixing} FROM JSON_TABLE(SRC.JSON, '$' COLUMNS(${extraction}) ERROR ON E
         if (this.values) this.values = []
         const aliasedQuery = `SELECT ${[
           ...src.SELECT.columns.map((c, i) => this.column_expr({ ref: [this.column_name(c)], as: this.columns[i] })),
-          ...managed.slice(src.SELECT.columns.length).map(c => `${keys.includes(c.target) ? c.onInsert : 'NULL'} AS ${this.quote(c.name)}`), // fill in missing default values
+          ...managed.slice(src.SELECT.columns.length).map(c => `${keys.includes(c.name) ? c.onInsert : 'NULL'} AS ${this.quote(c.name)}`), // fill in missing default values
         ]} FROM (${this.SELECT(src)})`
 
         sql = `SELECT ${mixing} FROM (${aliasedQuery}) AS NEW LEFT JOIN ${this.quote(entity)} AS OLD ON ${keyCompare}`
