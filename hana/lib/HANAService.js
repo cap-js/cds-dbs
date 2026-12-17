@@ -821,7 +821,7 @@ class HANAService extends SQLService {
       this.columns = extractions.map(c => c.name)
 
       // REVISIT: @cds.extension required
-      const extraction = extractions.filter(c => c.extract !== 'NULL').map(c => c.extract)
+      const extraction = extractions.map(c => c.extract)
       const converter = extractions.map(c => c.insert)
 
       const _stream = entries => {
@@ -922,7 +922,7 @@ class HANAService extends SQLService {
         .join(' AND ')
 
       const mixing = managed.map(c => c.upsert)
-      const extraction = managed.filter(c => c.extract !== 'NULL').map(c => c.extract)
+      const extraction = managed.map(c => c.extract)
 
       let sql
       if (UPSERT.entries || UPSERT.rows || UPSERT.values) {
