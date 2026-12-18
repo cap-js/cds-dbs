@@ -16,7 +16,7 @@ jobs:
       hana-release: ${{ steps.release.outputs.hana--release_created }}
     steps:
       # v5.0.0
-      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759
         id: release
         with:
           token: ${{ github.token }}
