@@ -8,7 +8,7 @@ using {
 
 entity cuid : _cuid {}
 entity managed : _cuid, _managed {
-  changedBy : String @cds.on.update: $user;
+  onUpdate : String @cds.on.update: $user;
 }
 entity temporal : _cuid, _temporal {}
 

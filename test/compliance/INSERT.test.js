@@ -30,13 +30,13 @@ describe('INSERT', () => {
       await cds.tx(async tx => {
         timestamp = tx.context.timestamp.toISOString()
         await tx.run(INSERT.into(projection).entries({
-          foo: ID, createdBy: 'foo', modifiedBy: 'bar', changedBy: 'foo',
+          foo: ID, createdBy: 'foo', modifiedBy: 'bar', onUpdate: 'foo',
           createdAt: '2000-01-01T00:00:00.000Z', modifiedAt: '2000-01-01T00:00:00.000Z',
         }))
       })
       const res = await SELECT.one.from(managed).where({ ID })
       expect(res).to.containSubset({
-        ID, createdBy: 'anonymous', modifiedBy: 'anonymous', changedBy: null,
+        ID, createdBy: 'anonymous', modifiedBy: 'anonymous', onUpdate: null,
         createdAt: timestamp, modifiedAt: timestamp,
       })
     })
@@ -206,7 +206,7 @@ describe('INSERT', () => {
       const { managed: projection } = cds.entities('basic.projection')
       const sourceID = cds.utils.uuid(), ID = cds.utils.uuid()
       let timestamp
-      await INSERT.into(managed).entries({ ID: sourceID, createdBy: 'foo', modifiedBy: 'bar', changedBy: 'foo' })
+      await INSERT.into(managed).entries({ ID: sourceID, createdBy: 'foo', modifiedBy: 'bar', onUpdate: 'foo' })
 
       await cds.tx(async tx => {
         timestamp = tx.context.timestamp.toISOString()
@@ -217,7 +217,7 @@ describe('INSERT', () => {
 
       const res = await SELECT.one.from(managed).where({ ID })
       expect(res).to.containSubset({
-        ID, createdBy: 'anonymous', modifiedBy: 'anonymous', changedBy: null,
+        ID, createdBy: 'anonymous', modifiedBy: 'anonymous', onUpdate: null,
         createdAt: timestamp, modifiedAt: timestamp,
       })
     })

@@ -43,13 +43,13 @@ describe('UPSERT', () => {
       await cds.tx(async tx => {
         timestamp = tx.context.timestamp.toISOString()
         await tx.run(UPSERT.into(projection).entries({
-          foo: ID, createdBy: 'foo', modifiedBy: 'bar', changedBy: 'foo',
+          foo: ID, createdBy: 'foo', modifiedBy: 'bar', onUpdate: 'foo',
           createdAt: '2000-01-01T00:00:00.000Z', modifiedAt: '2000-01-01T00:00:00.000Z',
         }))
       })
       const res = await SELECT.one.from(managed).where({ ID })
       expect(res).to.containSubset({
-        ID, createdBy: 'anonymous', modifiedBy: 'anonymous', changedBy: null,
+        ID, createdBy: 'anonymous', modifiedBy: 'anonymous', onUpdate: null,
         createdAt: timestamp, modifiedAt: timestamp,
       })
     })
@@ -75,19 +75,19 @@ describe('UPSERT', () => {
       const createdAt = '2000-01-01T00:00:00.000Z'
       let timestamp
       await INSERT.into(managed).entries({
-        ID, createdBy: 'foo', modifiedBy: 'bar', changedBy: 'foo', createdAt, modifiedAt: createdAt,
+        ID, createdBy: 'foo', modifiedBy: 'bar', onUpdate: 'foo', createdAt, modifiedAt: createdAt,
       })
       // The existing-row join must reference the physical key (OLD.ID), not the alias.
       await cds.tx(async tx => {
         timestamp = tx.context.timestamp.toISOString()
         await tx.run(UPSERT.into(projection).entries({
-          foo: ID, createdBy: 'bar', modifiedBy: 'foo', changedBy: 'bar',
+          foo: ID, createdBy: 'bar', modifiedBy: 'foo', onUpdate: 'bar',
           createdAt: '2010-01-01T00:00:00.000Z', modifiedAt: '2010-01-01T00:00:00.000Z',
         }))
       })
       const res = await SELECT.one.from(managed).where({ ID })
       expect(res).to.containSubset({
-        ID, createdBy: 'foo', modifiedBy: 'anonymous', changedBy: 'anonymous',
+        ID, createdBy: 'foo', modifiedBy: 'anonymous', onUpdate: 'anonymous',
         createdAt, modifiedAt: timestamp,
       })
     })
@@ -184,8 +184,8 @@ describe('UPSERT', () => {
       const sourceID = cds.utils.uuid(), newID = cds.utils.uuid(), existingID = cds.utils.uuid()
       const createdAt = '2000-01-01T00:00:00.000Z'
       await INSERT.into(managed).entries([
-        { ID: sourceID, createdBy: 'foo', modifiedBy: 'bar', changedBy: 'foo' },
-        { ID: existingID, createdBy: 'foo', modifiedBy: 'bar', changedBy: 'foo', createdAt, modifiedAt: createdAt },
+        { ID: sourceID, createdBy: 'foo', modifiedBy: 'bar', onUpdate: 'foo' },
+        { ID: existingID, createdBy: 'foo', modifiedBy: 'bar', onUpdate: 'foo', createdAt, modifiedAt: createdAt },
       ])
 
       for (const ID of [newID, existingID]) {
@@ -200,7 +200,7 @@ describe('UPSERT', () => {
         const res = await SELECT.one.from(managed).where({ ID })
         expect(res).to.containSubset({
           ID, createdBy: ID === newID ? 'anonymous' : 'foo', modifiedBy: 'anonymous',
-          changedBy: ID === newID ? null : 'anonymous',
+          onUpdate: ID === newID ? null : 'anonymous',
           createdAt: ID === newID ? timestamp : createdAt, modifiedAt: timestamp,
         })
       }
