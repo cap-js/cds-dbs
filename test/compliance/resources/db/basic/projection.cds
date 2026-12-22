@@ -12,6 +12,15 @@ entity dateTime    as projection on literals.dateTime;
 entity keys        as projection on common.keys;
 entity cuid        as projection on common.cuid;
 
+entity ![default] as projection on common.default {
+  key ID as foo,
+  string
+};
+
+entity managed as projection on common.managed {
+  key ID as foo
+};
+
 entity now_in_view as select $now as now : Timestamp from literals.globals;
 
 entity ![all]   as

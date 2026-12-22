@@ -13,6 +13,44 @@ describe('INSERT', () => {
   })
 
   describe('entries', () => {
+    test('should apply defaults for fields excluded from projection', async () => {
+      const { default: _default } = cds.entities('basic.common')
+      const { default: projection } = cds.entities('basic.projection')
+      const ID = cds.utils.uuid()
+      await INSERT.into(projection).entries({ foo: ID })
+      const res = await SELECT.one.from(_default).where({ ID })
+      expect(res).to.containSubset({ ID, integer32: 10, string: 'default', bool: false })
+    })
+
+    test('should ignore client values for managed fields excluded from projection', async () => {
+      const { managed } = cds.entities('basic.common')
+      const { managed: projection } = cds.entities('basic.projection')
+      const ID = cds.utils.uuid()
+      let timestamp
+      await cds.tx(async tx => {
+        timestamp = tx.context.timestamp.toISOString()
+        await tx.run(INSERT.into(projection).entries({
+          foo: ID, createdBy: 'foo', modifiedBy: 'bar', onUpdate: 'foo',
+          createdAt: '2000-01-01T00:00:00.000Z', modifiedAt: '2000-01-01T00:00:00.000Z',
+        }))
+      })
+      const res = await SELECT.one.from(managed).where({ ID })
+      expect(res).to.containSubset({
+        ID, createdBy: 'anonymous', modifiedBy: 'anonymous', onUpdate: null,
+        createdAt: timestamp, modifiedAt: timestamp,
+      })
+    })
+
+    test.each([true, null])('should ignore hidden Boolean input: %s', async bool => {
+      // The hidden Boolean must not emit a JSON_TABLE extraction declaration on HANA.
+      const { default: _default } = cds.entities('basic.common')
+      const { default: projection } = cds.entities('basic.projection')
+      const ID = cds.utils.uuid()
+      await INSERT.into(projection).entries({ foo: ID, string: 'bar', bool })
+      const res = await SELECT.one.from(_default).where({ ID })
+      expect(res).to.containSubset({ ID, string: 'bar', bool: false })
+    })
+
     let genCount = 0
     const gen = function* () {
       for (var i = 0; i < 100; i++)
@@ -163,6 +201,67 @@ describe('INSERT', () => {
   })
 
   describe('from', () => {
+    test('should apply managed values for fields excluded from projection when writing from SELECT', async () => {
+      const { managed } = cds.entities('basic.common')
+      const { managed: projection } = cds.entities('basic.projection')
+      const sourceID = cds.utils.uuid(), ID = cds.utils.uuid()
+      let timestamp
+      await INSERT.into(managed).entries({ ID: sourceID, createdBy: 'foo', modifiedBy: 'bar', onUpdate: 'foo' })
+
+      await cds.tx(async tx => {
+        timestamp = tx.context.timestamp.toISOString()
+        await tx.run(INSERT.into(projection).columns('foo').from(
+          SELECT.from(managed).columns({ val: ID, as: 'foo' }).where({ ID: sourceID }),
+        ))
+      })
+
+      const res = await SELECT.one.from(managed).where({ ID })
+      expect(res).to.containSubset({
+        ID, createdBy: 'anonymous', modifiedBy: 'anonymous', onUpdate: null,
+        createdAt: timestamp, modifiedAt: timestamp,
+      })
+    })
+
+    test('should preserve explicit null from SELECT for a defaulted field', async () => {
+      const { default: _default } = cds.entities('basic.common')
+      const sourceID = cds.utils.uuid(), ID = cds.utils.uuid()
+      await INSERT.into(_default).entries({ ID: sourceID, bool: null })
+
+      await INSERT.into(_default).columns('ID', 'bool').from(
+        SELECT.from(_default).columns({ val: ID, as: 'ID' }, 'bool').where({ ID: sourceID }),
+      )
+
+      const res = await SELECT.one.from(_default).where({ ID })
+      expect(res).to.containSubset({ ID, bool: null })
+    })
+
+    test('should preserve explicit null from SELECT for an insert/update-managed field', async () => {
+      const { managed } = cds.entities('basic.common')
+      const sourceID = cds.utils.uuid(), ID = cds.utils.uuid()
+      await INSERT.into(managed).entries({ ID: sourceID, modifiedBy: null })
+
+      await INSERT.into(managed).from(
+        SELECT.from(managed).columns({ val: ID, as: 'ID' }, 'modifiedBy').where({ ID: sourceID }),
+      )
+
+      const res = await SELECT.one.from(managed).where({ ID })
+      expect(res).to.containSubset({ ID, modifiedBy: null })
+    })
+
+    test('should apply defaults for fields excluded from projection when writing from SELECT', async () => {
+      const { default: _default } = cds.entities('basic.common')
+      const { default: projection } = cds.entities('basic.projection')
+      const sourceID = cds.utils.uuid(), ID = cds.utils.uuid()
+      await INSERT.into(_default).entries({ ID: sourceID, string: 'bar', bool: true, integer32: 42 })
+
+      await INSERT.into(projection).from(
+        SELECT.from(_default).columns({ val: ID, as: 'foo' }, 'string').where({ ID: sourceID }),
+      )
+
+      const res = await SELECT.one.from(_default).where({ ID })
+      expect(res).to.containSubset({ ID, string: 'bar', bool: false, integer32: 10 })
+    })
+
     test('transform', async () => {
       const { cuid, keys } = cds.entities('basic.common')
       // fill other table first

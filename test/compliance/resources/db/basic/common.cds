@@ -7,7 +7,9 @@ using {
 } from '@sap/cds/common';
 
 entity cuid : _cuid {}
-entity managed : _cuid, _managed {}
+entity managed : _cuid, _managed {
+  onUpdate : String @cds.on.update: $user;
+}
 entity temporal : _cuid, _temporal {}
 
 // Set default values for all literals from ./literals.cds
