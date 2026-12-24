@@ -1136,6 +1136,17 @@ describe('SELECT', () => {
       const renamed = result.map(row => ({ key: row.ID, fullName: row.name }))
       assert.equal(renamed.$count, 3)
     })
+
+    test('count works with SELECT.distinct and limit smaller than total distinct rows', async () => {
+      const { Books } = cds.entities('complex.associations')
+      const allDistinct = await SELECT.distinct.from(Books).columns('author_ID')
+      const query = SELECT.distinct.from(Books).columns('author_ID').limit(1)
+      query.SELECT.count = true
+      const result = await query
+      assert.equal(result.length, 1)
+      assert.equal(result.$count, allDistinct.length)
+      assert.ok(allDistinct.length > 1)
+    })
   })
 
   describe('one', () => {
