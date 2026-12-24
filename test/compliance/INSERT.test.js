@@ -246,6 +246,19 @@ describe('INSERT', () => {
     expect([...insertResult]).to.be.deep.eq([{ID: 5}]) // spread operator can determine the keys from payload
   })
 
+  test('InsertResult supports index access, length, and array methods before iteration', async () => {
+    const insertResult = await cds.db.run(
+      INSERT.into('complex.associations.Books').entries({ ID: 101 }, { ID: 102 }),
+    )
+    expect(insertResult.affected).to.be.eq(2)
+    expect(insertResult.length).to.be.eq(2)
+    expect(insertResult[0]).to.be.deep.eq({ ID: 101 })
+    expect(insertResult[1]).to.be.deep.eq({ ID: 102 })
+    expect([...insertResult.map(r => r.ID)]).to.be.deep.eq([101, 102])
+    expect(insertResult.find(r => r.ID === 102)).to.be.deep.eq({ ID: 102 })
+    expect(JSON.parse(JSON.stringify(insertResult))).to.be.deep.eq([{ ID: 101 }, { ID: 102 }])
+  })
+
   test('InsertResult for INSERT.values', async () => {
     const insertResult = await cds.db.run(INSERT.into('complex.associations.Books').columns('ID').values([6]))
     expect(insertResult == 1).to.be.eq(true) // lose comparison as otherwise .valueOf is not invoked
