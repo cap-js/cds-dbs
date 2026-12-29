@@ -342,12 +342,12 @@ class SQLService extends DatabaseService {
     }
 
     // Keep original query columns when potentially used insde conditions
-    const { having, groupBy } = query.SELECT
+    const { having, groupBy, distinct } = query.SELECT
     let columns = []
-    if (having?.length || groupBy?.length) {
-      columns = query.SELECT.columns.filter(c => !c.expand)
+    if (having?.length || groupBy?.length || distinct) {
+      columns = query.SELECT.columns?.filter(c => !c.expand) || []
     }
-    if (columns.length === 0) columns.push({ val: 1 })
+    if (columns.length === 0) columns.push(distinct ? '*' : { val: 1 })
     const cq = SELECT.one([_count]).from(
       cds.ql.clone(query, {
         columns,
