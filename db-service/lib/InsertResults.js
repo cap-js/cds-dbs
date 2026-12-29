@@ -21,6 +21,38 @@ module.exports = class InsertResult extends Array {
       results: { value: results },
       query: { value: query },
     })
+    let materialized = typeof query !== 'object' || query === null
+    const ensureMaterialized = () => {
+      if (!materialized) {
+        materialized = true
+        this.#materialize()
+      }
+    }
+    const skipMaterializeProps = new Set(['affected', 'affectedRows', 'valueOf', 'results', 'query', 'constructor', Symbol.toPrimitive])
+    return new Proxy(this, {
+      get: (target, prop, receiver) => {
+        if (!materialized && !skipMaterializeProps.has(prop)) {
+          ensureMaterialized()
+        }
+        return Reflect.get(target, prop, receiver)
+      },
+      has: (target, prop) => {
+        if (!materialized && !skipMaterializeProps.has(prop)) {
+          ensureMaterialized()
+        }
+        return Reflect.has(target, prop)
+      },
+      ownKeys: (target) => {
+        ensureMaterialized()
+        return Reflect.ownKeys(target)
+      },
+      getOwnPropertyDescriptor: (target, prop) => {
+        if (!materialized && !skipMaterializeProps.has(prop)) {
+          ensureMaterialized()
+        }
+        return Reflect.getOwnPropertyDescriptor(target, prop)
+      },
+    })
   }
 
   /** Legacy alias for compatibility */
@@ -38,12 +70,10 @@ module.exports = class InsertResult extends Array {
   }
 
   [Symbol.iterator]() {
-    if (!this.length) this.#materialize() // materialize on first access, e.g. for [...results]
     return super[Symbol.iterator]()
   }
 
   toJSON(){
-    if (!this.length) this.#materialize() // ensure materialized keys for JSON.stringify
     return this
   }
 
@@ -66,7 +96,7 @@ module.exports = class InsertResult extends Array {
     const k0 = keys[0]
 
     // For INSERT.entries() with generated keys in there return these keys
-    if (INSERT.entries && k0 in INSERT.entries[0]) {
+    if (INSERT.entries?.length && k0 in INSERT.entries[0]) {
       for (const d of INSERT.entries) {
         this.push (keys.reduce((p,k) => (p[k] = d[k], p), {}))
       }
@@ -85,11 +115,14 @@ module.exports = class InsertResult extends Array {
     }
 
     // If no generated keys in entries/rows/values we might have database-generated keys
-    else for (const row of this.results) {
-      const affectedRows = this.affectedRows4(row) - 1
-      const lastInsertRowid = this.insertedRowId4(row)
-      for (let i = lastInsertRowid - affectedRows; i<=lastInsertRowid;i++) {
-        this.push ({ [k0]: i })
+    else {
+      const results = Array.isArray(this.results) ? this.results : this.results ? [this.results] : []
+      for (const row of results) {
+        const affectedRows = this.affectedRows4(row) - 1
+        const lastInsertRowid = this.insertedRowId4(row)
+        for (let i = lastInsertRowid - affectedRows; i <= lastInsertRowid; i++) {
+          this.push ({ [k0]: i })
+        }
       }
     }
 
