@@ -63,7 +63,17 @@ class DatabaseService extends cds.Service {
     this.pool = this.pools[tenant] ??= new ConnectionPool(this.pools._factory, tenant)
 
     // Acquire a pooled connection
+    const done = ctx.tx._done
     this.dbc = await this.acquire()
+
+    // Release the acquired connection immediately, if tx was
+    // ... committed or rolled-back while waiting for acquire
+    const closed = ctx.tx._done
+    if (closed && closed !== done) {
+      await this.release()
+      throw this.tx._is_done(closed)
+    }
+
     this.dbc.destroy = this.destroy.bind(this) // REVISIT: this is bad
 
     // Begin a session...
