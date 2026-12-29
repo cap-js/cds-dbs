@@ -23,10 +23,11 @@ describe('when a parallel draft query fails during database connection acquisiti
     const send = mock.method(db, 'send')
     const release = mock.method(db, 'release')
     const request = GET(
-      '/odata/v4/draft/DraftEnabledBooks?$apply=concat(filter(IsActiveEntity eq false)/groupby((ID)),filter(IsActiveEntity eq false and ID gt 0))'
+      '/odata/v4/draft/DraftEnabledBooks?$apply=concat(filter(IsActiveEntity eq false)/groupby((ID)),filter(IsActiveEntity eq false and ID gt 0))',
+      { validateStatus: status => status === 400 }
     ).then(
-      response => response,
-      error => error.response
+      response => ({ response }),
+      error => ({ error })
     )
     let databaseQueries = []
 
@@ -38,7 +39,8 @@ describe('when a parallel draft query fails during database connection acquisiti
 
       expect(databaseQueries).not.to.be.empty
 
-      const response = await request
+      const { response, error } = await request
+      if (error) throw error
 
       expect(response.status).to.equal(400)
       expect(response.data.error.message).to.equal('$groupby is not supported for drafts')
